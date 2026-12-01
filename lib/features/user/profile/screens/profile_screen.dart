@@ -239,34 +239,37 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   // Change language preference
+
   void _selectLanguage() {
     showDialog(
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
           title: const Text('Select language'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              RadioListTile<String>(
-                title: const Text('English'),
-                value: 'English',
-                groupValue: selectedLanguage,
-                onChanged: (value) {
-                  setState(() => selectedLanguage = value!);
-                  Navigator.pop(dialogContext);
-                },
-              ),
-              RadioListTile<String>(
-                title: const Text('नेपाली'),
-                value: 'Nepali',
-                groupValue: selectedLanguage,
-                onChanged: (value) {
-                  setState(() => selectedLanguage = value!);
-                  Navigator.pop(dialogContext);
-                },
-              ),
-            ],
+          content: RadioGroup<String>(
+            groupValue: selectedLanguage,
+            onChanged: (String? value) {
+              if (value != null) {
+                setState(() {
+                  selectedLanguage = value;
+                });
+
+                Navigator.pop(dialogContext);
+              }
+            },
+            child: const Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                RadioListTile<String>(
+                  title: Text('English'),
+                  value: 'English',
+                ),
+                RadioListTile<String>(
+                  title: Text('नेपाली'),
+                  value: 'Nepali',
+                ),
+              ],
+            ),
           ),
         );
       },
