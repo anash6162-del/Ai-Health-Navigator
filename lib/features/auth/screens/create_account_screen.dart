@@ -498,3 +498,19 @@ class _MediNavBrandHeader extends StatelessWidget {
                   borderRadius: BorderRadius.circular(4),
                 ),
               ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 10),
+        const Text(
+          'MediNav AI',
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+            color: AppColors.darkNavy,
+          ),
+        ),
+      ],
+    );
+  }
+}
