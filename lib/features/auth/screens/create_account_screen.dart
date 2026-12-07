@@ -148,3 +148,53 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
                     hint: '980 123 4567',
                     prefixIcon: const Center(
                       widthFactor: 1.0,
+                      child: Padding(
+                        padding: EdgeInsets.only(left: 16, right: 12),
+                        child: Text(
+                          '+977',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.darkNavy,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  validator: (value) {
+                    final digitsOnly = (value ?? '').replaceAll(' ', '').trim();
+                    if (!RegExp(r'^[0-9]{7,15}$').hasMatch(digitsOnly)) {
+                      return 'Enter a valid mobile number';
+                    }
+                    return null;
+                  },
+                ),
+
+                const SizedBox(height: 18),
+
+                const _FieldLabel('Password'),
+                const SizedBox(height: 8),
+                TextFormField(
+                  controller: _passwordController,
+                  obscureText: _obscurePassword,
+                  textInputAction: TextInputAction.next,
+                  decoration: _inputDecoration(
+                    hint: 'Create a password',
+                    prefixIcon: const Icon(
+                      Icons.lock_outline_rounded,
+                      color: AppColors.textSecondary,
+                    ),
+                    suffixIcon: _passwordToggle(
+                      obscured: _obscurePassword,
+                      onPressed: () {
+                        setState(() {
+                          _obscurePassword = !_obscurePassword;
+                        });
+                      },
+                    ),
+                  ),
+                  validator: (value) {
+                    if (value == null || value.length < 8) {
+                      return 'Password must contain at least 8 characters';
+                    }
+                    return null;
