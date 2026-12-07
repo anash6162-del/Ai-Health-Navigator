@@ -98,3 +98,53 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
                     letterSpacing: -0.5,
                     color: AppColors.darkNavy,
                   ),
+                ),
+
+                const SizedBox(height: 8),
+
+                const Text(
+                  'Sign up to keep your care connected.',
+                  style: TextStyle(
+                    fontSize: 15,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+
+                const SizedBox(height: 28),
+
+                const _FieldLabel('Full name'),
+                const SizedBox(height: 8),
+                TextFormField(
+                  controller: _fullNameController,
+                  textCapitalization: TextCapitalization.words,
+                  textInputAction: TextInputAction.next,
+                  decoration: _inputDecoration(
+                    hint: 'Aarya Sharma',
+                    prefixIcon: const Icon(
+                      Icons.person_outline_rounded,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  validator: (value) {
+                    if (value == null || value.trim().length < 2) {
+                      return 'Please enter your full name';
+                    }
+                    return null;
+                  },
+                ),
+
+                const SizedBox(height: 18),
+
+                const _FieldLabel('Mobile number'),
+                const SizedBox(height: 8),
+                TextFormField(
+                  controller: _phoneController,
+                  keyboardType: TextInputType.phone,
+                  textInputAction: TextInputAction.next,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(RegExp(r'[0-9 ]')),
+                  ],
+                  decoration: _inputDecoration(
+                    hint: '980 123 4567',
+                    prefixIcon: const Center(
+                      widthFactor: 1.0,
