@@ -1,8 +1,11 @@
-import 'package:ai_health_navigator/features/user/home/screens/home_screen.dart';
+import '../../user/home/screens/home_screen.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 
 import '../../../core/theme/app_colors.dart';
-
+import '../services/auth_service.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'sign_up_screen.dart';
 class SignInScreen extends StatefulWidget {
   const SignInScreen({super.key});
 
@@ -15,26 +18,154 @@ class _SignInScreenState extends State<SignInScreen> {
 
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _phoneController = TextEditingController();
 
   bool _obscurePassword = true;
   bool _useOtp = false;
+
+  String _selectedCountryCode = '+977';
+
+  static const List<Map<String, String>> _countries = [
+    {'name': 'Nepal', 'code': '+977'},
+    {'name': 'India', 'code': '+91'},
+    {'name': 'United States', 'code': '+1'},
+    {'name': 'United Kingdom', 'code': '+44'},
+    {'name': 'Australia', 'code': '+61'},
+    {'name': 'Canada', 'code': '+1'},
+    {'name': 'UAE', 'code': '+971'},
+    {'name': 'Japan', 'code': '+81'},
+  ];
 
   @override
   void dispose() {
     _emailController.dispose();
     _passwordController.dispose();
+    _phoneController.dispose();
     super.dispose();
   }
 
-  void _signIn() {
-    if (_formKey.currentState!.validate()) {
-      Navigator.pushReplacement(
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
+
+  final AuthService _authService = AuthService();
+
+  bool _isLoading = false;
+
+  Future<void> _signIn() async {
+    if (!_formKey.currentState!.validate()) {
+      return;
+    }
+
+    if (_useOtp) {
+      _showMessage(
+        'Phone OTP authentication will be implemented next.',
+      );
+      return;
+    }
+
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+
+    // Email/password provider cannot authenticate mobile numbers.
+    if (!email.contains('@')) {
+      _showMessage(
+        'Please sign in using your email address. '
+            'Use the OTP tab for mobile login.',
+      );
+      return;
+    }
+
+    setState(() => _isLoading = true);
+
+    try {
+      await _authService.signInWithEmail(
+        email: email,
+        password: password,
+      );
+
+      if (!mounted) return;
+
+      Navigator.pushAndRemoveUntil(
         context,
         MaterialPageRoute(
           builder: (context) => const HomeScreen(),
         ),
+            (route) => false,
       );
+    } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
+
+      switch (e.code) {
+        case 'user-not-found':
+        case 'invalid-credential':
+        case 'wrong-password':
+          _showMessage('Incorrect email or password.');
+          break;
+        case 'invalid-email':
+          _showMessage('Please enter a valid email address.');
+          break;
+        case 'user-disabled':
+          _showMessage('This account has been disabled.');
+          break;
+        case 'too-many-requests':
+          _showMessage('Too many attempts. Please try again later.');
+          break;
+        default:
+          _showMessage('Sign-in failed: ${e.message ?? e.code}');
+      }
+    } catch (e) {
+      if (!mounted) return;
+      _showMessage('Something went wrong. Please try again.');
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
     }
+  }
+
+
+  String? _validateLoginIdentifier(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Please enter your email or mobile number';
+    }
+
+    final input = value.trim();
+
+    final isEmail = RegExp(
+      r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
+    ).hasMatch(input);
+
+    final isPhone = RegExp(
+      r'^\+?[0-9]{7,15}$',
+    ).hasMatch(input);
+
+    if (!isEmail && !isPhone) {
+      return 'Enter a valid email or mobile number';
+    }
+
+    return null;
+  }
+
+  String? _validatePhone(String? value) {
+    if (value == null || value.isEmpty) {
+      return 'Please enter your mobile number';
+    }
+
+    if (_selectedCountryCode == '+977') {
+      if (!RegExp(r'^(96|97|98)[0-9]{8}$').hasMatch(value)) {
+        return 'Enter a valid 10-digit Nepal mobile number';
+      }
+    } else {
+      if (!RegExp(r'^[0-9]{7,15}$').hasMatch(value)) {
+        return 'Enter a valid mobile number';
+      }
+    }
+
+    return null;
   }
 
   @override
@@ -107,47 +238,29 @@ class _SignInScreenState extends State<SignInScreen> {
 
                 const SizedBox(height: 28),
 
-                const Text(
-                  'Email or Mobile Number',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.darkNavy,
-                  ),
-                ),
-
-                const SizedBox(height: 10),
-
-                TextFormField(
-                  controller: _emailController,
-                  keyboardType: TextInputType.emailAddress,
-                  decoration: _inputDecoration(
-                    hint: 'Enter email or mobile number',
-                    icon: Icons.person_outline_rounded,
-                  ),
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return 'Please enter your email or mobile number';
-                    }
-
-                    final input = value.trim();
-                    final isEmail =
-                    RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
-                        .hasMatch(input);
-                    final isPhone =
-                    RegExp(r'^\+?[0-9]{7,15}$')
-                        .hasMatch(input);
-
-                    if (!isEmail && !isPhone) {
-                      return 'Enter a valid email or mobile number';
-                    }
-
-                    return null;
-                  },
-                ),
-
-                const SizedBox(height: 22),
-
                 if (!_useOtp) ...[
+                  const Text(
+                    'Email or Mobile Number',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.darkNavy,
+                    ),
+                  ),
+
+                  const SizedBox(height: 10),
+
+                  TextFormField(
+                    controller: _emailController,
+                    keyboardType: TextInputType.emailAddress,
+                    decoration: _inputDecoration(
+                      hint: 'Enter email or mobile number',
+                      icon: Icons.person_outline_rounded,
+                    ),
+                    validator: _validateLoginIdentifier,
+                  ),
+
+                  const SizedBox(height: 22),
+
                   const Text(
                     'Password',
                     style: TextStyle(
@@ -179,8 +292,7 @@ class _SignInScreenState extends State<SignInScreen> {
                       ),
                     ),
                     validator: (value) {
-                      if (!_useOtp &&
-                          (value == null || value.length < 8)) {
+                      if (value == null || value.length < 8) {
                         return 'Password must contain at least 8 characters';
                       }
                       return null;
@@ -193,12 +305,8 @@ class _SignInScreenState extends State<SignInScreen> {
                     alignment: Alignment.centerRight,
                     child: TextButton(
                       onPressed: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'Password recovery will be implemented later.',
-                            ),
-                          ),
+                        _showMessage(
+                          'Password recovery will be implemented later.',
                         );
                       },
                       child: const Text('Forgot Password?'),
@@ -206,10 +314,104 @@ class _SignInScreenState extends State<SignInScreen> {
                   ),
                 ] else ...[
                   const Text(
-                    'We will send a verification code to your contact number.',
+                    'Mobile Number',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.darkNavy,
+                    ),
+                  ),
+
+                  const SizedBox(height: 10),
+
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Country code selector
+                      Container(
+                        height: 56,
+                        width: 135,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          border: Border.all(
+                            color: AppColors.border,
+                          ),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: DropdownButtonHideUnderline(
+                          child: DropdownButton<String>(
+                            value: _selectedCountryCode,
+                            isExpanded: true,
+                            items: _countries.map((country) {
+                              return DropdownMenuItem<String>(
+                                value: country['code'],
+                                child: Text(
+                                  '${country['name']} (${country['code']})',
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 12),
+                                ),
+                              );
+                            }).toList(),
+                            onChanged: (value) {
+                              if (value != null) {
+                                setState(() {
+                                  _selectedCountryCode = value;
+                                });
+                              }
+                            },
+                          ),
+                        ),
+                      ),
+
+                      const SizedBox(width: 10),
+
+                      // Phone number input
+                      Expanded(
+                        child: TextFormField(
+                          controller: _phoneController,
+                          keyboardType: TextInputType.phone,
+                          maxLength: _selectedCountryCode == '+977'
+                              ? 10
+                              : 15,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly,
+                          ],
+                          decoration: _inputDecoration(
+                            hint: _selectedCountryCode == '+977'
+                                ? '98XXXXXXXX'
+                                : 'Mobile number',
+                            icon: Icons.phone_outlined,
+                          ).copyWith(
+                            counterText: '',
+                          ),
+                          validator: _validatePhone,
+                        ),
+                      ),
+                    ],
+                  ),
+
+                  const SizedBox(height: 12),
+
+                  Text(
+                    _selectedCountryCode == '+977'
+                        ? 'Enter your 10-digit Nepal number starting with 96, 97 or 98.'
+                        : 'Enter your mobile number without the country code.',
+                    style: const TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: 13,
+                    ),
+                  ),
+
+                  const SizedBox(height: 12),
+
+                  const Text(
+                    'An OTP verification feature will be available '
+                        'once SMS authentication is connected.',
                     style: TextStyle(
                       color: AppColors.textSecondary,
-                      fontSize: 14,
+                      fontSize: 13,
                     ),
                   ),
                 ],
@@ -220,8 +422,16 @@ class _SignInScreenState extends State<SignInScreen> {
                   width: double.infinity,
                   height: 56,
                   child: ElevatedButton(
-                    onPressed: _signIn,
-                    child: Text(
+                    onPressed: _isLoading ? null : _signIn,
+                    child: _isLoading
+                        ? const SizedBox(
+                      height: 22,
+                      width: 22,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                      ),
+                    )
+                        : Text(
                       _useOtp ? 'Continue with OTP' : 'Sign In',
                       style: const TextStyle(
                         fontSize: 16,
@@ -237,7 +447,9 @@ class _SignInScreenState extends State<SignInScreen> {
                   children: [
                     const Expanded(child: Divider()),
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                      ),
                       child: Text(
                         'OR',
                         style: TextStyle(
@@ -256,15 +468,14 @@ class _SignInScreenState extends State<SignInScreen> {
                   height: 54,
                   child: OutlinedButton.icon(
                     onPressed: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text(
-                            'Google authentication will be connected later.',
-                          ),
-                        ),
+                      _showMessage(
+                        'Google authentication will be connected later.',
                       );
                     },
-                    icon: const Icon(Icons.g_mobiledata_rounded, size: 30),
+                    icon: const Icon(
+                      Icons.g_mobiledata_rounded,
+                      size: 30,
+                    ),
                     label: const Text('Continue with Google'),
                   ),
                 ),
@@ -272,22 +483,33 @@ class _SignInScreenState extends State<SignInScreen> {
                 const SizedBox(height: 28),
 
                 Center(
-                  child: Text.rich(
-                    TextSpan(
-                      text: "Don't have an account? ",
-                      style: const TextStyle(
-                        color: AppColors.textSecondary,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Text(
+                        "Don't have an account?",
+                        style: TextStyle(
+                          color: AppColors.textSecondary,
+                        ),
                       ),
-                      children: [
-                        TextSpan(
-                          text: 'Sign Up',
-                          style: const TextStyle(
+                      TextButton(
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => const SignUpScreen(),
+                            ),
+                          );
+                        },
+                        child: const Text(
+                          'Sign Up',
+                          style: TextStyle(
                             color: AppColors.primary,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -306,11 +528,14 @@ class _SignInScreenState extends State<SignInScreen> {
     return OutlinedButton(
       onPressed: onTap,
       style: OutlinedButton.styleFrom(
-        backgroundColor:
-        selected ? AppColors.lightBlue : AppColors.background,
+        backgroundColor: selected
+            ? AppColors.lightBlue
+            : AppColors.background,
         foregroundColor: AppColors.primary,
         side: BorderSide(
-          color: selected ? AppColors.primary : AppColors.border,
+          color: selected
+              ? AppColors.primary
+              : AppColors.border,
         ),
         minimumSize: const Size(0, 48),
         shape: RoundedRectangleBorder(
@@ -327,7 +552,10 @@ class _SignInScreenState extends State<SignInScreen> {
   }) {
     return InputDecoration(
       hintText: hint,
-      prefixIcon: Icon(icon, color: AppColors.textSecondary),
+      prefixIcon: Icon(
+        icon,
+        color: AppColors.textSecondary,
+      ),
       filled: true,
       fillColor: AppColors.surface,
       border: OutlineInputBorder(
@@ -336,7 +564,9 @@ class _SignInScreenState extends State<SignInScreen> {
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: AppColors.border),
+        borderSide: const BorderSide(
+          color: AppColors.border,
+        ),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
