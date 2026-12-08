@@ -1,11 +1,17 @@
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-import '../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_colors.dart';
 import '../../ai_coordinator/screens/ai_coordinator_screen.dart';
 import '../../discover/screens/discover_screen.dart';
 import '../../notifications/screens/notification_screen.dart';
 import '../../profile/screens/profile_screen.dart';
+import '../../hospitals/screens/hospital_screen.dart';
+import '../../doctors/screens/doctor_screen.dart';
+import '../../lab_tests/screens/lab_test_screen.dart';
+import '../../pharmacy/screens/pharmacy_screen.dart';
+import '../../appointments/screens/appointment_screen.dart';
+import '../../care_journey/screens/care_journey_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -54,7 +60,6 @@ class _HomeScreenState extends State<HomeScreen> {
           const ProfileScreen(),
         ],
       ),
-
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: selectedIndex,
         onTap: jumpToPage,
@@ -120,7 +125,39 @@ class HomeContent extends StatelessWidget {
       String title,
       ) {
     return InkWell(
-      onTap: () => showComingSoon(context, title),
+      onTap: () {
+        if (title == 'Find Hospitals') {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => const HospitalScreen(),
+            ),
+          );
+        } else if (title == 'Find Doctors') {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => const DoctorScreen(),
+            ),
+          );
+        } else if (title == 'Lab Tests') {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => const LabTestScreen(),
+            ),
+          );
+        } else if (title == 'Pharmacy') {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => const PharmacyScreen(),
+            ),
+          );
+        } else {
+          showComingSoon(context, title);
+        }
+      },
       borderRadius: BorderRadius.circular(16),
       child: Container(
         padding: const EdgeInsets.all(16),
@@ -337,57 +374,161 @@ class HomeContent extends StatelessWidget {
               const SizedBox(height: 28),
 
               // Upcoming appointment
-              const Text(
-                'Upcoming Appointment',
-                style: TextStyle(
-                  fontSize: 19,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
-                ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Upcoming Appointments',
+                    style: TextStyle(
+                      fontSize: 19,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const AppointmentScreen(),
+                        ),
+                      );
+                    },
+                    child: const Text('View All'),
+                  ),
+                ],
               ),
 
               const SizedBox(height: 14),
 
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(18),
+                padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(color: AppColors.border),
                 ),
-                child: const Column(
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       children: [
-                        Icon(
-                          Icons.calendar_month,
-                          color: AppColors.primary,
+                        Container(
+                          height: 45,
+                          width: 45,
+                          decoration: BoxDecoration(
+                            color: AppColors.lightBlue,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Icon(
+                            Icons.person_outline,
+                            color: AppColors.primary,
+                            size: 26,
+                          ),
                         ),
-                        SizedBox(width: 10),
-                        Text(
-                          'No upcoming appointments',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.textPrimary,
+
+                        const SizedBox(width: 12),
+
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Dr. Sarah Johnson',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 14,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                              SizedBox(height: 4),
+                              Text(
+                                'Cardiologist',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.green.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: const Text(
+                            'Confirmed',
+                            style: TextStyle(
+                              color: Colors.green,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                       ],
                     ),
-                    SizedBox(height: 8),
-                    Text(
-                      'Your scheduled appointments will appear here.',
-                      style: TextStyle(
-                        color: AppColors.textSecondary,
-                        fontSize: 13,
-                      ),
+
+                    const SizedBox(height: 16),
+
+                    const Divider(),
+
+                    const SizedBox(height: 12),
+
+                    const Row(
+                      children: [
+                        Icon(
+                          Icons.calendar_month_outlined,
+                          color: AppColors.primary,
+                          size: 17,
+                        ),
+                        SizedBox(width: 8),
+                        Text(
+                          '28 November 2026',
+                          style: TextStyle(fontSize: 12),
+                        ),
+                        Spacer(),
+                        Icon(
+                          Icons.access_time,
+                          color: AppColors.primary,
+                          size: 17,
+                        ),
+                        SizedBox(width: 5),
+                        Text(
+                          '10:30 AM',
+                          style: TextStyle(fontSize: 12),
+                        ),
+                      ],
+                    ),
+
+                    const SizedBox(height: 12),
+
+                    const Row(
+                      children: [
+                        Icon(
+                          Icons.location_on_outlined,
+                          color: AppColors.textSecondary,
+                          size: 17,
+                        ),
+                        SizedBox(width: 8),
+                        Text(
+                          'City Hospital, Kathmandu',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
               ),
-
-              const SizedBox(height: 28),
 
               // Care journey
               const Text(
@@ -401,31 +542,42 @@ class HomeContent extends StatelessWidget {
 
               const SizedBox(height: 14),
 
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: AppColors.lightBlue,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: const Row(
-                  children: [
-                    Icon(
-                      Icons.health_and_safety_outlined,
-                      color: AppColors.primary,
-                      size: 32,
+              InkWell(
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const CareJourneyScreen(),
                     ),
-                    SizedBox(width: 14),
-                    Expanded(
-                      child: Text(
-                        'Your health journey starts here. Explore healthcare services and manage your health in one place.',
-                        style: TextStyle(
-                          color: AppColors.textPrimary,
-                          fontSize: 13,
+                  );
+                },
+                borderRadius: BorderRadius.circular(16),
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(
+                    color: AppColors.lightBlue,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: const Row(
+                    children: [
+                      Icon(
+                        Icons.health_and_safety_outlined,
+                        color: AppColors.primary,
+                        size: 32,
+                      ),
+                      SizedBox(width: 14),
+                      Expanded(
+                        child: Text(
+                          'Your health journey starts here. Explore healthcare services and manage your health in one place.',
+                          style: TextStyle(
+                            color: AppColors.textPrimary,
+                            fontSize: 13,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
 

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "325810304103",
+    "project_id": "medinav-ai-afe4d",
+    "storage_bucket": "medinav-ai-afe4d.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:325810304103:android:01f5f2f376b38e7ea390c2",
+        "android_client_info": {
+          "package_name": "com.example.ai_health_navigator"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBiwz0OLsKGXaLrKMXvvUrshNuUD2h9Oik"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

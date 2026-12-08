@@ -1,5 +1,6 @@
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'topic_detail_screen.dart';
 
 class DiscoverScreen extends StatefulWidget {
   const DiscoverScreen({super.key});
@@ -9,7 +10,6 @@ class DiscoverScreen extends StatefulWidget {
 }
 
 class _DiscoverScreenState extends State<DiscoverScreen> {
-
   String searchQuery = '';
 
   final List<Map<String, dynamic>> topics = [
@@ -53,16 +53,17 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
 
   @override
   Widget build(BuildContext context) {
-
     final filteredTopics = topics.where((topic) {
       return topic['title']
           .toLowerCase()
-          .contains(searchQuery.toLowerCase());
+          .contains(searchQuery.toLowerCase()) ||
+          topic['category']
+              .toLowerCase()
+              .contains(searchQuery.toLowerCase());
     }).toList();
 
     return Scaffold(
       backgroundColor: const Color(0xFFF7F9FC),
-
       appBar: AppBar(
         title: const Text(
           'Discover',
@@ -74,14 +75,11 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
         backgroundColor: Colors.white,
         elevation: 0,
       ),
-
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(18),
-
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-
             const Text(
               'Explore Healthcare',
               style: TextStyle(
@@ -90,14 +88,11 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                 color: Color(0xFF173D4A),
               ),
             ),
-
             const SizedBox(height: 6),
-
             const Text(
               'Discover health topics and useful information.',
               style: TextStyle(color: Colors.grey),
             ),
-
             const SizedBox(height: 22),
 
             // Search bar
@@ -107,7 +102,6 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                   searchQuery = value;
                 });
               },
-
               decoration: InputDecoration(
                 hintText: 'Search health topics...',
                 prefixIcon: const Icon(
@@ -122,7 +116,6 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                 ),
               ),
             ),
-
             const SizedBox(height: 25),
 
             const Text(
@@ -132,7 +125,6 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                 fontWeight: FontWeight.bold,
               ),
             ),
-
             const SizedBox(height: 15),
 
             // Categories
@@ -156,19 +148,15 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                 );
               }).toList(),
             ),
-
             const SizedBox(height: 25),
 
             Text(
-              searchQuery.isEmpty
-                  ? 'Popular Topics'
-                  : 'Search Results',
+              searchQuery.isEmpty ? 'Popular Topics' : 'Search Results',
               style: const TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
               ),
             ),
-
             const SizedBox(height: 12),
 
             if (filteredTopics.isEmpty)
@@ -181,19 +169,15 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
 
             // Topic cards
             ...filteredTopics.map((topic) {
-
               return Card(
                 color: Colors.white,
                 elevation: 0,
                 margin: const EdgeInsets.only(bottom: 12),
-
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
                 ),
-
                 child: ListTile(
                   contentPadding: const EdgeInsets.all(14),
-
                   leading: CircleAvatar(
                     backgroundColor:
                     topic['color'].withOpacity(0.12),
@@ -202,26 +186,26 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                       color: topic['color'],
                     ),
                   ),
-
                   title: Text(
                     topic['title'],
                     style: const TextStyle(
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-
                   subtitle: Text(topic['category']),
-
                   trailing: const Icon(
                     Icons.arrow_forward_ios,
                     size: 16,
                   ),
-
                   onTap: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          '${topic['title']} selected',
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => TopicDetailScreen(
+                          title: topic['title'],
+                          category: topic['category'],
+                          icon: topic['icon'],
+                          color: topic['color'],
                         ),
                       ),
                     );
