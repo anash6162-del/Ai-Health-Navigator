@@ -128,6 +128,56 @@ class _SignInScreenState extends State<SignInScreen> {
   }
 
 
+  Future<void> _resetPassword() async {
+    final email = _emailController.text.trim();
+
+    if (email.isEmpty) {
+      _showMessage('Please enter your email address first.');
+      return;
+    }
+
+    final isValidEmail = RegExp(
+      r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
+    ).hasMatch(email);
+
+    if (!isValidEmail) {
+      _showMessage('Please enter a valid email address.');
+      return;
+    }
+
+    setState(() => _isLoading = true);
+
+    try {
+      await _authService.sendPasswordResetEmail(email: email);
+
+      if (!mounted) return;
+      _showMessage('Password reset email sent. Please check your inbox.');
+    } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
+
+      switch (e.code) {
+        case 'invalid-email':
+          _showMessage('Please enter a valid email address.');
+          break;
+        case 'user-not-found':
+          _showMessage('No account found with this email address.');
+          break;
+        case 'too-many-requests':
+          _showMessage('Too many attempts. Please try again later.');
+          break;
+        default:
+          _showMessage('Password reset failed: ${e.message ?? e.code}');
+      }
+    } catch (e) {
+      if (!mounted) return;
+      _showMessage('Something went wrong. Please try again.');
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
+  }
+
   String? _validateLoginIdentifier(String? value) {
     if (value == null || value.trim().isEmpty) {
       return 'Please enter your email or mobile number';
@@ -304,11 +354,7 @@ class _SignInScreenState extends State<SignInScreen> {
                   Align(
                     alignment: Alignment.centerRight,
                     child: TextButton(
-                      onPressed: () {
-                        _showMessage(
-                          'Password recovery will be implemented later.',
-                        );
-                      },
+                      onPressed: _isLoading ? null : _resetPassword,
                       child: const Text('Forgot Password?'),
                     ),
                   ),
