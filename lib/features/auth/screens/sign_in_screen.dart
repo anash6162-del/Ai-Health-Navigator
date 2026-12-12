@@ -19,6 +19,7 @@ class _SignInScreenState extends State<SignInScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _phoneController = TextEditingController();
+  final _otpController = TextEditingController();
 
   bool _obscurePassword = true;
   bool _useOtp = false;
@@ -41,6 +42,7 @@ class _SignInScreenState extends State<SignInScreen> {
     _emailController.dispose();
     _passwordController.dispose();
     _phoneController.dispose();
+    _otpController.dispose();
     super.dispose();
   }
 
@@ -54,6 +56,7 @@ class _SignInScreenState extends State<SignInScreen> {
   final AuthService _authService = AuthService();
 
   bool _isLoading = false;
+  String? _verificationId;
 
   Future<void> _signIn() async {
     if (!_formKey.currentState!.validate()) {
@@ -127,7 +130,115 @@ class _SignInScreenState extends State<SignInScreen> {
     }
   }
 
+  Future<void> _sendOtp() async {
+    if (!_formKey.currentState!.validate()) {
+      return;
+    }
 
+    final phoneNumber =
+        '$_selectedCountryCode${_phoneController.text.trim()}';
+
+    setState(() => _isLoading = true);
+
+    try {
+      await _authService.verifyPhoneNumber(
+        phoneNumber: phoneNumber,
+        verificationCompleted: (PhoneAuthCredential credential) async {
+          await FirebaseAuth.instance.signInWithCredential(credential);
+
+          if (!mounted) return;
+
+          Navigator.pushAndRemoveUntil(
+            context,
+            MaterialPageRoute(
+              builder: (context) => const HomeScreen(),
+            ),
+                (route) => false,
+          );
+        },
+        verificationFailed: (FirebaseAuthException e) {
+          if (!mounted) return;
+
+          _showMessage(
+            'OTP verification failed: ${e.message ?? e.code}',
+          );
+
+          setState(() => _isLoading = false);
+        },
+        codeSent: (String verificationId, int? resendToken) {
+          if (!mounted) return;
+
+          setState(() {
+            _verificationId = verificationId;
+            _isLoading = false;
+          });
+
+          _showMessage('OTP sent successfully!');
+        },
+        codeAutoRetrievalTimeout: (String verificationId) {
+          _verificationId = verificationId;
+        },
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      _showMessage('Unable to send OTP. Please try again.');
+
+      setState(() => _isLoading = false);
+    }
+  }
+  Future<void> _verifyOtp() async {
+    final smsCode = _otpController.text.trim();
+
+    if (_verificationId == null) {
+      _showMessage('Please request an OTP first.');
+      return;
+    }
+
+    if (!RegExp(r'^[0-9]{6}$').hasMatch(smsCode)) {
+      _showMessage('Please enter a valid 6-digit OTP.');
+      return;
+    }
+
+    setState(() => _isLoading = true);
+
+    try {
+      await _authService.signInWithPhoneCredential(
+        verificationId: _verificationId!,
+        smsCode: smsCode,
+      );
+
+      if (!mounted) return;
+
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(
+          builder: (context) => const HomeScreen(),
+        ),
+            (route) => false,
+      );
+    } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
+
+      switch (e.code) {
+        case 'invalid-verification-code':
+          _showMessage('Incorrect OTP. Please try again.');
+          break;
+        case 'session-expired':
+          _showMessage('OTP expired. Please request a new one.');
+          break;
+        default:
+          _showMessage('Verification failed: ${e.message ?? e.code}');
+      }
+    } catch (e) {
+      if (!mounted) return;
+      _showMessage('Something went wrong. Please try again.');
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
+  }
   Future<void> _resetPassword() async {
     final email = _emailController.text.trim();
 
@@ -452,14 +563,36 @@ class _SignInScreenState extends State<SignInScreen> {
 
                   const SizedBox(height: 12),
 
-                  const Text(
-                    'An OTP verification feature will be available '
-                        'once SMS authentication is connected.',
-                    style: TextStyle(
-                      color: AppColors.textSecondary,
-                      fontSize: 13,
+                  if (_verificationId == null) ...[
+                    const Text(
+                      'We will send a 6-digit verification code to your phone.',
+                      style: TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 13,
+                      ),
                     ),
-                  ),
+                  ] else ...[
+                    const Text(
+                      'Enter the 6-digit verification code sent to your phone.',
+                      style: TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 13,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    TextFormField(
+                      controller: _otpController,
+                      keyboardType: TextInputType.number,
+                      maxLength: 6,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.digitsOnly,
+                      ],
+                      decoration: _inputDecoration(
+                        hint: 'Enter 6-digit OTP',
+                        icon: Icons.lock_outline_rounded,
+                      ).copyWith(counterText: ''),
+                    ),
+                  ],
                 ],
 
                 const SizedBox(height: 20),
@@ -468,7 +601,13 @@ class _SignInScreenState extends State<SignInScreen> {
                   width: double.infinity,
                   height: 56,
                   child: ElevatedButton(
-                    onPressed: _isLoading ? null : _signIn,
+                    onPressed: _isLoading
+                        ? null
+                        : !_useOtp
+                        ? _signIn
+                        : _verificationId == null
+                        ? _sendOtp
+                        : _verifyOtp,
                     child: _isLoading
                         ? const SizedBox(
                       height: 22,
@@ -478,7 +617,11 @@ class _SignInScreenState extends State<SignInScreen> {
                       ),
                     )
                         : Text(
-                      _useOtp ? 'Continue with OTP' : 'Sign In',
+                      _useOtp
+                          ? _verificationId == null
+                          ? 'Send OTP'
+                          : 'Verify OTP'
+                          : 'Sign In',
                       style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w600,
