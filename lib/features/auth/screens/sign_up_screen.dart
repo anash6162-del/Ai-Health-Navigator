@@ -1,4 +1,4 @@
-
+import '../../user/profile/services/user_profile_service.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
@@ -23,6 +23,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
   final _confirmPasswordController = TextEditingController();
 
   final AuthService _authService = AuthService();
+  final UserProfileService _userProfileService = UserProfileService();
 
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
@@ -51,10 +52,21 @@ class _SignUpScreenState extends State<SignUpScreen> {
     setState(() => _isLoading = true);
 
     try {
-      await _authService.registerWithEmail(
+      final credential = await _authService.registerWithEmail(
         name: _nameController.text.trim(),
         email: _emailController.text.trim(),
         password: _passwordController.text,
+      );
+
+      final user = credential.user;
+
+      if (user == null) {
+        throw Exception('User registration failed.');
+      }
+
+      await _userProfileService.createUserProfile(
+        user: user,
+        fullName: _nameController.text.trim(),
       );
 
       if (!mounted) return;
