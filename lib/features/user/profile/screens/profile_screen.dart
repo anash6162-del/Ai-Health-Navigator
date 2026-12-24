@@ -1,4 +1,6 @@
-
+import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../../../features/auth/services/auth_service.dart';
+import '../services/user_profile_service.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_colors.dart';
@@ -11,15 +13,20 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  // Demo profile data
-  String name = 'Aarya Adhikari';
-  String email = 'aarya.adhikari@example.com';
-  String phone = '+977 980 123 4567';
+  // Firebase profile data
+  final AuthService _authService = AuthService();
+  final UserProfileService _profileService = UserProfileService();
+
+  String name = 'Loading...';
+  String email = '';
+  String phone = 'Not added';
+  String age = 'Age not added';
+  String bloodGroup = 'Blood group not added';
+  DateTime? dateOfBirth;
 
   final String patientId = 'MN-10284';
-  final String age = '28 years';
-  final String bloodGroup = 'Blood group O+';
 
+  bool isLoading = true;
   bool notificationsEnabled = true;
   String selectedLanguage = 'English';
 
@@ -38,25 +45,108 @@ class _ProfileScreenState extends State<ProfileScreen> {
       'time': '10:30 AM',
     },
   ];
+  @override
+  void initState() {
+    super.initState();
+    _loadUserProfile();
+  }
 
+  Future<void> _loadUserProfile() async {
+    final user = _authService.currentUser;
+
+    if (user == null) {
+      if (!mounted) return;
+
+      setState(() {
+        name = 'Not signed in';
+        isLoading = false;
+      });
+      return;
+    }
+
+    try {
+      final document = await _profileService.getUserProfile(user.uid);
+
+      if (!mounted) return;
+
+      if (document.exists) {
+        final data = document.data()!;
+
+        setState(() {
+          name = data['fullName'] ?? user.displayName ?? 'User';
+          email = data['email'] ?? user.email ?? '';
+          phone = data['phoneNumber'] ?? user.phoneNumber ?? 'Not added';
+
+          bloodGroup = data['bloodGroup'] != null
+              ? 'Blood group ${data['bloodGroup']}'
+              : 'Blood group not added';
+          dateOfBirth = data['dateOfBirth'] != null
+              ? (data['dateOfBirth'] as Timestamp).toDate()
+              : null;
+
+          isLoading = false;
+        });
+      } else {
+        setState(() {
+          name = user.displayName ?? 'User';
+          email = user.email ?? '';
+          phone = user.phoneNumber ?? 'Not added';
+          isLoading = false;
+        });
+      }
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        isLoading = false;
+      });
+
+      _showMessage('Could not load profile: $e');
+    }
+  }
+  int? _calculateAge(DateTime? dob) {
+    if (dob == null) return null;
+
+    final today = DateTime.now();
+    int calculatedAge = today.year - dob.year;
+
+    if (today.month < dob.month ||
+        (today.month == dob.month && today.day < dob.day)) {
+      calculatedAge--;
+    }
+
+    return calculatedAge;
+  }
   void _showMessage(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
+    if (!mounted) return;
+
+    final messenger = ScaffoldMessenger.maybeOf(context);
+
+    messenger?.showSnackBar(
       SnackBar(content: Text(message)),
     );
   }
+
 
   // Edit personal information
   Future<void> _editPersonalDetails() async {
     final nameController = TextEditingController(text: name);
     final emailController = TextEditingController(text: email);
-    final phoneController = TextEditingController(text: phone);
-
+    final phoneController = TextEditingController(
+      text: phone == 'Not added' ? '' : phone,
+    );
+    DateTime? selectedDateOfBirth = dateOfBirth;
+    String? selectedBloodGroup = bloodGroup == 'Blood group not added'
+        ? null
+        : bloodGroup.replaceFirst('Blood group ', '');
     await showDialog(
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
           title: const Text('Edit personal details'),
-          content: SingleChildScrollView(
+            content: SizedBox(
+              height: 360,
+              child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -68,9 +158,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
                 TextField(
                   controller: emailController,
-                  keyboardType: TextInputType.emailAddress,
+                  readOnly: true,
                   decoration: const InputDecoration(
                     labelText: 'Email address',
+                    helperText: 'Email changes require verification.',
                   ),
                 ),
                 TextField(
@@ -80,29 +171,116 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     labelText: 'Phone number',
                   ),
                 ),
+                const SizedBox(height: 12),
+
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Date of Birth'),
+                  subtitle: Text(
+                    selectedDateOfBirth == null
+                        ? 'Not added'
+                        : '${selectedDateOfBirth!.day}/${selectedDateOfBirth!.month}/${selectedDateOfBirth!.year}',
+                  ),
+                  trailing: const Icon(Icons.calendar_month),
+                  onTap: () async {
+                    final pickedDate = await showDatePicker(
+                      context: dialogContext,
+                      initialDate: selectedDateOfBirth ?? DateTime(2000),
+                      firstDate: DateTime(1900),
+                      lastDate: DateTime.now(),
+                    );
+
+                    if (pickedDate != null) {
+                      selectedDateOfBirth = pickedDate;
+                    }
+                  },
+                ),
+                const SizedBox(height: 12),
+
+                DropdownButtonFormField<String>(
+                  initialValue: selectedBloodGroup,
+                  decoration: const InputDecoration(
+                    labelText: 'Blood Group',
+                    border: OutlineInputBorder(),
+                  ),
+                  hint: const Text('Select blood group'),
+                  items: const [
+                    DropdownMenuItem(value: 'A+', child: Text('A+')),
+                    DropdownMenuItem(value: 'A-', child: Text('A-')),
+                    DropdownMenuItem(value: 'B+', child: Text('B+')),
+                    DropdownMenuItem(value: 'B-', child: Text('B-')),
+                    DropdownMenuItem(value: 'AB+', child: Text('AB+')),
+                    DropdownMenuItem(value: 'AB-', child: Text('AB-')),
+                    DropdownMenuItem(value: 'O+', child: Text('O+')),
+                    DropdownMenuItem(value: 'O-', child: Text('O-')),
+                  ],
+                  onChanged: (value) {
+                    selectedBloodGroup = value;
+                  },
+                ),
               ],
             ),
           ),
+            ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
               child: const Text('Cancel'),
             ),
             ElevatedButton(
-              onPressed: () {
-                if (nameController.text.trim().isEmpty ||
-                    emailController.text.trim().isEmpty ||
-                    phoneController.text.trim().isEmpty) {
+              onPressed: () async {
+                final updatedName = nameController.text.trim();
+                final updatedPhone = phoneController.text.trim();
+
+                if (updatedName.isEmpty) {
+                  _showMessage('Name cannot be empty.');
                   return;
                 }
 
-                setState(() {
-                  name = nameController.text.trim();
-                  email = emailController.text.trim();
-                  phone = phoneController.text.trim();
-                });
+                final user = _authService.currentUser;
 
-                Navigator.pop(dialogContext);
+                if (user == null) {
+                  _showMessage('Please sign in first.');
+                  return;
+                }
+
+                try {
+                  await _profileService.updateUserProfile(
+                    userId: user.uid,
+                    data: {
+                      'fullName': updatedName,
+                      'phoneNumber': updatedPhone.isEmpty
+                          ? null
+                          : updatedPhone,
+                      'dateOfBirth': selectedDateOfBirth == null
+                          ? null
+                          : Timestamp.fromDate(selectedDateOfBirth!),
+                      'bloodGroup': selectedBloodGroup,
+                    },
+                  );
+
+                  await user.updateDisplayName(updatedName);
+
+                  if (!mounted) return;
+
+                  setState(() {
+                    name = updatedName;
+                    phone = updatedPhone.isEmpty
+                        ? 'Not added'
+                        : updatedPhone;
+                    dateOfBirth = selectedDateOfBirth;
+                    bloodGroup = selectedBloodGroup == null
+                        ? 'Blood group not added'
+                        : 'Blood group $selectedBloodGroup';
+
+                  });
+
+                  Navigator.pop(dialogContext);
+                  _showMessage('Profile updated successfully!');
+                } catch (e) {
+                  if (!mounted) return;
+                  _showMessage('Failed to update profile: $e');
+                }
               },
               child: const Text('Save changes'),
             ),
@@ -111,10 +289,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       },
     );
 
-    nameController.dispose();
-    emailController.dispose();
-    phoneController.dispose();
   }
+
 
   // Add a family member
   Future<void> _addFamilyMember() async {
@@ -177,8 +353,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     nameController.dispose();
     relationController.dispose();
   }
-
-  // Remove family member
+// Remove family member
   void _removeFamilyMember(int index) {
     setState(() {
       familyMembers.removeAt(index);
@@ -186,7 +361,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     _showMessage('Family member removed.');
   }
-
   // Show appointments
   void _showAppointments() {
     showModalBottomSheet(
@@ -485,7 +659,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     Wrap(
                       spacing: 7,
                       children: [
-                        _infoChip(age),
+                        _infoChip(
+                          dateOfBirth == null
+                              ? 'Age not added'
+                              : '${_calculateAge(dateOfBirth)} years',
+                        ),
                         _infoChip(bloodGroup),
                       ],
                     ),
